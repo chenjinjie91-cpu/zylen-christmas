@@ -1,0 +1,230 @@
+<!doctype html>
+<html lang="zh-CN">
+<head>
+  <meta charset="utf-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1, maximum-scale=1, user-scalable=no, viewport-fit=cover" />
+  <meta name="theme-color" content="#03060b" />
+  <title>zylen 的圣诞树 🎄</title>
+  <meta name="gift-site" content="1" />
+  <link rel="icon" href="data:image/svg+xml,<svg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 100 100'><text y='.9em' font-size='90'>🎄</text></svg>" />
+  <link rel="stylesheet" href="style.css" />
+  <script type="importmap">
+    {
+      "imports": {
+        "three": "./node_modules/three/build/three.module.js",
+        "three/addons/": "./node_modules/three/examples/jsm/"
+      }
+    }
+  </script>
+</head>
+<body>
+  <canvas id="scene"></canvas>
+
+  <div id="rec-badge" class="rec-badge hidden"><i></i><span id="rec-time">0:00</span></div>
+
+  <!-- 摄像头小窗 + 手势状态 -->
+  <aside id="cam-box" class="cam-box hidden">
+    <video id="cam" playsinline muted></video>
+    <canvas id="cam-overlay"></canvas>
+    <div id="gesture-label" class="gesture-label">等待手势…</div>
+  </aside>
+
+  <!-- 操作说明 -->
+  <aside id="help" class="help">
+    <h2>摄像头手势</h2>
+    <ul>
+      <li><b>✊ 握拳</b>聚成圣诞树</li>
+      <li><b>🖐 张开手</b>散成星河</li>
+      <li><b>✌️ 比耶</b>粒子拼出你想说的话</li>
+      <li><b>👍 点赞</b><span id="help-thumb">变成圣诞造型，再赞换下一个</span></li>
+      <li><b>🤏 捏合</b>拿起一张照片</li>
+      <li><b>☝️ 伸出食指</b>魔法指尖，划过粒子</li>
+      <li><b>🖐↑ 向上挥手</b>放烟花</li>
+      <li><b>🙏 双手合十</b>愿望变孔明灯飞上天</li>
+      <li><b>↔ 手左右移</b>转动</li>
+      <li><b>🙌 双手</b>拉开放大，靠近缩小</li>
+    </ul>
+    <h2 class="edit-only">照片和音乐</h2>
+    <ul class="edit-only">
+      <li>📷 点树上任意一张照片卡片，就能换成你的照片（有照片后点「＋」卡片继续加）</li>
+      <li>也可以点底部「🖼 加照片」「🎵 加音乐」，或直接把文件拖进窗口</li>
+    </ul>
+    <h2 class="touch-only">手指</h2>
+    <ul class="touch-only">
+      <li><b>👆 单指拖动</b>转树，划过的粒子会亮</li>
+      <li><b>🤏 双指</b>放大、缩小</li>
+      <li><b>👆👆 双击</b>放烟花</li>
+      <li><b>🖼 点照片</b>放大看</li>
+      <li><b>🎄 换画面</b>树、星河、文字、造型</li>
+      <li><b>🎅 连点三下树顶星</b>圣诞老人飞过</li>
+      <li><b>🧹 更多 → 净屏</b>只留画面，点一下恢复</li>
+    </ul>
+    <h2 class="mouse-only">鼠标 / 键盘</h2>
+    <ul class="mouse-only">
+      <li>鼠标划过就是魔法指尖，拖动旋转，双击放烟花，点照片放大</li>
+      <li><kbd>1</kbd>树 <kbd>2</kbd>星河 <kbd>3</kbd>照片 <kbd>4</kbd>文字 <kbd>5</kbd>圣诞造型 <kbd>6</kbd>倒计时</li>
+      <li><kbd>D</kbd>画圈长树 <kbd>W</kbd>许愿 <kbd>L</kbd>放飞愿望 <kbd>F</kbd>烟花 <kbd>P</kbd>演出 <kbd>R</kbd>录制</li>
+      <li><kbd>空格</kbd>音乐 <kbd>H</kbd>净屏（再按恢复） <kbd>S</kbd>🎅 圣诞老人飞过 · 摸到树上的星星能看到愿望</li>
+    </ul>
+  </aside>
+
+  <!-- 手机底部的五个大按钮；点「更多」弹出下面的工具栏 -->
+  <nav class="mobile-bar">
+    <button id="m-view"><i>🎄</i>换画面</button>
+    <button id="m-wish" class="paid"><i>🌟</i>许愿</button>
+    <button id="m-fire"><i>🎆</i>烟花</button>
+    <button id="m-share"><i>📤</i>分享</button>
+    <button id="m-more" aria-expanded="false"><i>⋯</i>更多</button>
+  </nav>
+
+  <!-- 底部工具栏 -->
+  <nav class="toolbar">
+    <button id="btn-film" class="hero paid" title="从头放一遍演出并录成视频">🎬 一键成片</button>
+    <span class="sep"></span>
+    <button id="btn-show" title="自动演出（P）">▶ 演出</button>
+    <button id="btn-rec" class="paid" title="录制（R）">● 录制</button>
+    <button id="btn-edit" class="edit-only paid" title="写上送给谁、想说的话">✏️ 定制</button>
+    <button id="btn-draw" title="边转圈边往上画，圣诞树跟着你的手长出来（D）">🌀 画圈长树</button>
+    <button id="btn-wish" class="paid" title="许个愿，挂到树上（W）">🌟 许愿</button>
+    <button id="btn-release" class="icon paid" data-label="放飞愿望" title="放飞所有愿望（L，或双手合十）">🏮</button>
+    <span class="sep"></span>
+    <label class="btn edit-only paid" title="加照片：也可以点树上的照片卡片，或把照片拖进窗口">🖼 加照片<input id="up-photo" type="file" accept="image/*" multiple hidden /></label>
+    <label class="btn edit-only paid" title="加音乐：也可以把音乐文件拖进窗口">🎵 加音乐<input id="up-music" type="file" accept="audio/*" multiple hidden /></label>
+    <button id="btn-link" class="paid cloud-only" title="保存并生成专属链接，发给 TA">🔗 专属链接</button>
+    <button id="btn-code" class="code-only" title="再看一次恢复码">🔑 恢复码</button>
+    <button id="btn-make" class="gift-view-only" title="做一棵自己的圣诞树">🎁 我也做一个</button>
+    <button id="btn-music" class="icon" data-label="音乐" title="音乐开关（空格）">♪</button>
+    <button id="btn-next" class="icon" data-label="下一首" title="下一首">⏭</button>
+    <button id="btn-cam" class="icon" data-label="摄像头" title="开关摄像头">📷</button>
+    <button id="btn-full" title="全屏（再点一次或按 Esc 退出）">🖥 全屏</button>
+    <button id="btn-clean" class="mobile-only" title="藏起所有按钮">🧹 净屏</button>
+    <button id="btn-help" class="icon" data-label="说明" title="显示/隐藏说明">？</button>
+  </nav>
+  <div id="now-playing" class="now-playing"></div>
+
+  <!-- 画圈长树的控制条 -->
+  <div id="draw-panel" class="draw-panel hidden">
+    <p class="draw-intro"><b>🌀 画圈长树</b>伸出食指 ☝️（或按住鼠标），从树底开始<em>边转圈边往上走</em>：手到哪儿，树就长到哪儿。圈大圈小都行。中途停下来不转了，剩下的部分会自己长好。</p>
+    <div class="draw-bar"><i id="draw-bar"></i></div>
+    <p id="draw-status" class="draw-status"></p>
+    <div class="draw-actions">
+      <button id="draw-clear">重来</button>
+      <button id="draw-cancel" title="Esc">取消</button>
+      <button id="draw-done" class="primary" title="不想等？点这里马上长好（Enter）">✓ 马上长好</button>
+    </div>
+  </div>
+  <div id="toast" class="toast"></div>
+  <div id="drop-hint" class="drop-hint hidden"><div>松手，照片 / 音乐就加进去了</div></div>
+
+  <!-- 定制 -->
+  <dialog id="settings" class="settings">
+    <form method="dialog" id="settings-form">
+      <h2>这份礼物送给谁？</h2>
+      <label>送给<input name="to" maxlength="10" placeholder="比如：小雨" /></label>
+      <label>想说的话<small>粒子会拼出这句话，英文用下面的手写体</small><input name="message" maxlength="20" placeholder="Merry Christmas" /></label>
+      <label>落款<input name="from" maxlength="10" placeholder="比如：阿杰" /></label>
+      <label>标题<input name="title" maxlength="24" placeholder="Merry Christmas" /></label>
+      <label>英文字体<select name="font" id="font-select"></select></label>
+      <label>👍 点赞变成<select name="symbol" id="symbol-select"></select></label>
+      <div class="row">
+        <button value="cancel" class="ghost" formnovalidate>取消</button>
+        <button value="save" class="primary">保存并预览</button>
+      </div>
+    </form>
+  </dialog>
+
+  <!-- 许愿 -->
+  <dialog id="wish-dialog" class="settings">
+    <form method="dialog" id="wish-form">
+      <h2>🌟 许个愿吧</h2>
+      <label>你的愿望<small>16 个字以内，粒子会先把它拼出来</small><input name="text" maxlength="16" placeholder="明年一起去看雪" autocomplete="off" required /></label>
+      <label>署名<small>可以不写</small><input name="from" maxlength="10" placeholder="比如：阿杰" autocomplete="off" /></label>
+      <div class="row">
+        <button value="cancel" class="ghost" formnovalidate>取消</button>
+        <button value="wish" class="primary">许愿 ✨</button>
+      </div>
+      <p id="wish-count" class="wish-count"></p>
+      <ul id="wish-list" class="wish-list"></ul>
+    </form>
+  </dialog>
+
+  <!-- 收费版：付款 -->
+  <dialog id="pay-dialog" class="settings pay">
+    <form method="dialog">
+      <h2>🎁 做成送给 TA 的礼物</h2>
+      <ul class="pay-features">
+        <li>🖼 把你们的照片挂到树上</li>
+        <li>✍️ 写上 TA 的名字和想说的话</li>
+        <li>🎵 换成你们的歌</li>
+        <li>🌟 许愿，双手合十放飞孔明灯</li>
+        <li>🎬 一键录成视频</li>
+        <li class="cloud-only">🔗 生成专属链接，TA 点开就能看到</li>
+      </ul>
+      <div class="pay-price"><b id="pay-price">¥0.99</b><span id="pay-note"></span></div>
+      <div id="pay-choose" class="row">
+        <button type="button" id="pay-wechat" class="wechat">微信支付</button>
+        <button type="button" id="pay-alipay" class="alipay">支付宝</button>
+      </div>
+      <div id="pay-qr" class="pay-qr hidden"><img id="pay-qr-img" alt="付款二维码" /><p id="pay-qr-tip"></p></div>
+      <div id="pay-mock" class="pay-mock hidden">
+        <p>🧪 测试模式：不会真的扣钱</p>
+        <button type="button" id="pay-mock-btn" class="primary">模拟付款成功</button>
+      </div>
+      <p id="pay-status" class="pay-status"></p>
+      <details id="pay-restore" class="pay-restore hidden">
+        <summary>已经付过款？用恢复码找回</summary>
+        <div class="restore-row">
+          <input id="restore-code" maxlength="8" placeholder="6 位恢复码" autocomplete="off" autocapitalize="characters" spellcheck="false" />
+          <button type="button" id="restore-btn" class="primary">找回</button>
+        </div>
+        <p id="restore-msg" class="pay-status"></p>
+      </details>
+      <div class="row">
+        <button type="button" id="pay-check" class="ghost hidden">我已付款</button>
+        <button value="cancel" class="ghost" formnovalidate>以后再说</button>
+      </div>
+    </form>
+  </dialog>
+
+  <!-- 收款码版：付款后给恢复码 -->
+  <dialog id="code-dialog" class="settings code">
+    <form method="dialog">
+      <h2>🎉 解锁成功</h2>
+      <p class="link-tip">这是你的<b>恢复码</b>，请<b>截图保存</b>：</p>
+      <div id="code-show" class="code-show"></div>
+      <p class="link-tip">关掉网页后再打开，点任意一个带 🔒 的按钮 →「已经付过款？用恢复码找回」，输入它就能接着用，名字、愿望、照片都在。</p>
+      <p class="link-tip dim">换了手机、电脑或浏览器，也能用恢复码解锁，但照片要重新加。别把恢复码告诉别人。</p>
+      <div class="row"><button value="ok" class="primary">我截好图了</button></div>
+    </form>
+  </dialog>
+
+  <!-- 收费版：专属链接 -->
+  <dialog id="link-dialog" class="settings">
+    <form method="dialog">
+      <h2>🔗 专属链接做好了</h2>
+      <p class="link-tip">发给 TA，点开就是你做的这棵树，照片、祝福、音乐都在。</p>
+      <input id="link-url" readonly />
+      <div class="row">
+        <button type="button" id="link-copy" class="primary">复制链接</button>
+        <button value="close" class="ghost">关闭</button>
+      </div>
+      <p class="link-tip dim">以后改了内容，再点「专属链接」会更新同一个链接。</p>
+    </form>
+  </dialog>
+
+  <!-- 开始页：浏览器要求先点一下才能放声音、开摄像头 -->
+  <section id="start" class="start">
+    <div class="start-card">
+      <div class="start-tree">🎄</div>
+      <h2 id="start-title">用双手，做一份圣诞礼物</h2>
+      <p class="gift-only">用手指转动圣诞树，点亮粒子，许个愿，放烟花。<br />想更好玩，可以打开摄像头用手势：握拳聚成圣诞树，张开手散成星河，比耶看看我想对你说的话，向上一挥放烟花。<br /><span class="dim">摄像头画面只在你的设备上处理，不会上传。</span></p>
+      <p class="edit-only">握拳聚成圣诞树，张手散成星河，比耶拼出想说的话，向上一挥放烟花。<br />做好了点「一键成片」，录成视频发给 TA。<br />📷 点树上的照片卡片，就能换成你自己的照片。<br /><span class="dim">画面只在你的电脑上处理，不会上传。</span></p>
+      <button id="btn-start" class="primary">开启摄像头，开始</button>
+      <button id="btn-start-nocam" class="ghost">先不用摄像头</button>
+      <p id="start-status" class="start-status"></p>
+    </div>
+  </section>
+
+  <script type="module" src="src/main.js"></script>
+</body>
+</html>
